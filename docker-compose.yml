@@ -1,0 +1,49 @@
+name: heartbeat-lab
+
+services:
+  # Temporal dev server with the Web UI on :8233. State is in memory and resets on restart.
+  temporal:
+    image: temporalio/temporal:latest
+    command: ["server", "start-dev", "--ip", "0.0.0.0"]
+    ports:
+      - "7233:7233"
+      - "8233:8233"
+
+  # Runs BatchWorkflow. Never crashed by the lab.
+  workflow-worker:
+    build: ./worker
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      ROLE: workflows
+    depends_on: [temporal]
+    restart: unless-stopped
+
+  # Runs process_batch. The lab's Crash / Start worker buttons kill and start this container.
+  activity-worker:
+    build: ./worker
+    container_name: heartbeat-lab-activity-worker
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      ROLE: activities
+      LAB_URL: http://app:8080
+    depends_on: [temporal]
+    restart: "no"
+
+  # The lab page and its API on :8080.
+  app:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_UI_URL: http://localhost:8233
+      WORKER_CONTAINER: heartbeat-lab-activity-worker
+    volumes:
+      # Lets the app kill and start the activity worker container.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Edit index.html and refresh the browser, no rebuild needed.
+      - ./index.html:/app/static/index.html:ro
+      - ./defaults.json:/app/static/defaults.json:ro
+    depends_on: [temporal]

@@ -1,0 +1,84 @@
+{
+  "_about": "Defaults for every control, then the overrides each stage applies on top. Edit and reload the page; no rebuild needed. Captions can use {hbt} {s2c} {s2s} {sch2c} {unitTime} {unitSd} {window} (the SDK's heartbeat throttle window, 0.8 x hbt).",
+  "defaults": {
+    "s2sOn": false,
+    "s2s": 10,
+    "s2c": 60,
+    "sch2cOn": false,
+    "sch2c": 180,
+    "hbtOn": true,
+    "hbt": 6,
+    "units": 6,
+    "unitTime": 5,
+    "unitSd": 0,
+    "resume": false,
+    "hbOn": true,
+    "cancelType": "TRY_CANCEL",
+    "cleanup": 4
+  },
+  "stages": {
+    "no-heartbeat": {
+      "hbOn": false,
+      "hbtOn": false,
+      "s2c": 40
+    },
+    "heartbeat": {
+      "s2c": 40
+    },
+    "hang": {
+      "units": 8
+    },
+    "slow-unit": {
+      "hbt": 10,
+      "unitTime": 12,
+      "units": 5,
+      "s2c": 90,
+      "sch2cOn": true,
+      "sch2c": 120
+    },
+    "variable": {
+      "hbt": 10,
+      "units": 12,
+      "unitTime": 5,
+      "unitSd": 3,
+      "s2c": 150,
+      "sch2cOn": true,
+      "sch2c": 400
+    },
+    "resume": {
+      "resume": true,
+      "units": 8
+    },
+    "throttle": {
+      "hbt": 20,
+      "units": 20,
+      "unitTime": 1,
+      "s2c": 120,
+      "resume": true
+    },
+    "cancel": {
+      "units": 8,
+      "s2c": 120,
+      "cancelType": "TRY_CANCEL",
+      "cleanup": 4
+    },
+    "cancel-heartbeat": {
+      "hbt": 20,
+      "units": 20,
+      "unitTime": 1,
+      "s2c": 120,
+      "cancelType": "TRY_CANCEL",
+      "cleanup": 3
+    },
+    "cancel-types": {
+      "units": 8,
+      "s2c": 120,
+      "cancelType": "TRY_CANCEL",
+      "cleanup": 6
+    },
+    "no-worker": {
+      "s2sOn": true,
+      "s2s": 10
+    }
+  }
+}

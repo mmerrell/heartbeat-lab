@@ -1,0 +1,1416 @@
+<title>Heartbeat Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: instrument bench. Run on the left, stages and live code on the right, stacking at narrow widths. */
+:root {
+  --bg: #F3F5FA;
+  --panel: #FFFFFF;
+  --panel-2: #EEF1F8;
+  --ink: #141A2B;
+  --muted: #5A637B;
+  --line: #D9DEEA;
+  --accent: #4048D6;
+  --accent-soft: #E3E5FB;
+  --beat: #E0384A;
+  --beat-soft: #FCE3E6;
+  --warn: #A86400;
+  --warn-soft: #FFF1D9;
+  --ok: #157347;
+  --ok-soft: #DDF3E7;
+  --code-bg: #F7F8FC;
+  --tok-kw: #4048D6;
+  --tok-num: #B1365A;
+  --tok-str: #12715B;
+  --tok-cm: #7C849A;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1220; --panel: #161B2C; --panel-2: #1C2236; --ink: #E7EBF5; --muted: #8E97AF; --line: #2A3149;
+    --accent: #8A90FF; --accent-soft: #252A52; --beat: #FF5D6E; --beat-soft: #3A1C25; --warn: #F2B14C; --warn-soft: #3A2C14;
+    --ok: #46D191; --ok-soft: #15362A; --code-bg: #11162A; --tok-kw: #9BA1FF; --tok-num: #FF8FA8; --tok-str: #6FD9B8; --tok-cm: #6E7792;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1220; --panel: #161B2C; --panel-2: #1C2236; --ink: #E7EBF5; --muted: #8E97AF; --line: #2A3149;
+  --accent: #8A90FF; --accent-soft: #252A52; --beat: #FF5D6E; --beat-soft: #3A1C25; --warn: #F2B14C; --warn-soft: #3A2C14;
+  --ok: #46D191; --ok-soft: #15362A; --code-bg: #11162A; --tok-kw: #9BA1FF; --tok-num: #FF8FA8; --tok-str: #6FD9B8; --tok-cm: #6E7792;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 15px; line-height: 1.45; }
+.wrap { max-width: 1440px; margin: 0 auto; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; }
+h1 { font-size: 26px; margin: 0; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
+h1 .pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--beat); box-shadow: 0 0 0 0 var(--beat); animation: hb 1.6s infinite; }
+@keyframes hb { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--beat) 60%, transparent); } 70% { box-shadow: 0 0 0 10px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.stage-pill { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); background: var(--accent-soft); padding: 4px 10px; border-radius: 999px; }
+header p { margin: 0; color: var(--muted); flex-basis: 100%; max-width: 72ch; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1040px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.col { display: grid; gap: 16px; min-width: 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+.panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+
+/* Transport */
+.transport { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button { font: inherit; font-weight: 500; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button.danger { color: var(--beat); }
+@keyframes cpulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+button.pulse { animation: cpulse 1s ease-in-out infinite; }
+button.danger:hover:not(:disabled) { border-color: var(--beat); }
+.spacer { flex: 1; }
+.clock { font-family: var(--font-code); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; }
+
+/* Stage */
+.stage svg { width: 100%; height: auto; display: block; }
+.caption { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--panel-2); min-height: 44px; font-size: 15px; }
+.caption.bad { background: var(--beat-soft); }
+.caption.good { background: var(--ok-soft); }
+
+/* Timers */
+.timers { display: grid; gap: 10px; }
+.timer { display: grid; grid-template-columns: 170px minmax(0, 1fr) 110px; gap: 12px; align-items: center; }
+@media (max-width: 560px) { .timer { grid-template-columns: minmax(0, 1fr) auto; } .timer .track { grid-column: 1 / -1; grid-row: 2; } }
+.timer .name { font-weight: 500; font-size: 14px; }
+.timer .name small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+.track { height: 12px; border-radius: 6px; background: var(--panel-2); overflow: hidden; position: relative; }
+.fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); border-radius: 6px; }
+.timer.hot .fill { background: var(--warn); }
+.timer.fired .fill { background: var(--beat); }
+.timer.off { opacity: 0.45; }
+.timer.flash .track { animation: refill 0.5s ease-out; }
+@keyframes refill { from { box-shadow: 0 0 0 3px color-mix(in srgb, var(--beat) 45%, transparent); } to { box-shadow: 0 0 0 0 transparent; } }
+.timer .val { font-family: var(--font-code); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* Log */
+.log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 220px; overflow-y: auto; font-size: 14px; }
+.log li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; }
+.log time { font-family: var(--font-code); font-size: 12px; color: var(--muted); padding-top: 2px; font-variant-numeric: tabular-nums; }
+.log li.hb { color: var(--muted); }
+.log li.bad span { color: var(--beat); font-weight: 500; }
+.log li.good span { color: var(--ok); font-weight: 500; }
+.log li.note span { color: var(--warn); }
+
+/* Controls */
+.stagebar select { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; padding: 5px 8px; }
+.ctl-head { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 12px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.ctl-head .showall { margin: 0; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.presets button { font-size: 13px; padding: 5px 10px; }
+.presets button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.stagebar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.stagebar button { font-size: 13px; padding: 5px 10px; }
+.stagebar .stage-title { flex: 1; text-align: center; font-weight: 600; font-size: 14px; }
+.point { margin: 0 0 12px; font-size: 14px; }
+.fixed-note { font-size: 12px; color: var(--muted); margin-top: 10px; }
+.showall { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-top: 8px; cursor: pointer; }
+.controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+@media (max-width: 560px) { .controls { grid-template-columns: minmax(0, 1fr); } }
+.group-label { grid-column: 1 / -1; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; margin-top: 4px; border-top: 1px solid var(--line); padding-top: 10px; }
+.group-label:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+.ctl { display: grid; gap: 4px; min-width: 0; }
+.ctl .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+.ctl .row label { font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.ctl .row label small { color: var(--muted); font-weight: 400; font-size: 12px; white-space: nowrap; }
+.ctl-bool { grid-column: 1 / -1; }
+.ctl output { font-family: var(--font-code); font-size: 13px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.ctl.disabled output { color: var(--muted); }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+.warnings { display: grid; gap: 6px; margin-top: 14px; }
+.warnings:empty { display: none; }
+.warnings div { font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--warn-soft); color: var(--ink); border-left: 3px solid var(--warn); }
+.locked-note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+
+/* Code */
+.code-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.code-head h2 { margin: 0; }
+select { font: inherit; font-size: 14px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+.code { background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 0; overflow-x: auto; font-family: var(--font-code); font-size: 13px; line-height: 1.6; }
+.code .blk-label { font-family: var(--font-ui); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding: 0 14px 4px; font-weight: 600; }
+.code .blk + .blk { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.code .ln { white-space: pre; padding: 0 14px; border-left: 3px solid transparent; transition: background 0.3s; }
+.code .ln.flash { animation: lnflash 1.4s ease-out; }
+@keyframes lnflash { 0% { background: color-mix(in srgb, var(--accent) 30%, transparent); border-left-color: var(--accent); } 100% { background: transparent; } }
+.code .ln.exec { background: var(--accent-soft); border-left-color: var(--accent); }
+.code .ln.dead { background: var(--beat-soft); border-left-color: var(--beat); }
+.code .ln.beat { animation: lnbeat 0.6s ease-out; }
+@keyframes lnbeat { 0% { background: color-mix(in srgb, var(--beat) 35%, transparent); border-left-color: var(--beat); } 100% { background: transparent; border-left-color: transparent; } }
+.tk { color: var(--tok-kw); font-weight: 600; } .tn { color: var(--tok-num); } .ts { color: var(--tok-str); } .tc { color: var(--tok-cm); font-style: italic; }
+
+[hidden] { display: none !important; }
+.mode { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.mode button { border: 0; border-radius: 0; padding: 5px 12px; font-size: 13px; }
+.mode button[aria-pressed="true"] { background: var(--accent); color: var(--panel); font-weight: 600; }
+.tui { font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; border: 1px solid var(--accent); padding: 4px 10px; border-radius: 8px; }
+.tui:hover { background: var(--accent-soft); }
+.code-note { font-size: 12px; color: var(--muted); margin: -4px 0 10px; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.units { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 6px; }
+.unit-cell { height: 36px; border-radius: 6px; border: 1px dashed var(--line); display: flex; align-items: center; justify-content: center; font-family: var(--font-code); font-size: 12px; color: var(--muted); }
+@keyframes bump { 0% { transform: scale(1); } 30% { transform: scale(1.3); } 100% { transform: scale(1); } }
+.unit-cell.bump { animation: bump 0.6s ease-out; }
+.unit-cell.once { border-style: solid; background: var(--accent-soft); color: var(--ink); }
+.unit-cell.again { border-style: solid; background: var(--beat-soft); border-color: var(--beat); color: var(--beat); font-weight: 600; }
+.unit-cell sup { font-size: 10px; margin-left: 1px; }
+.units-sum { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.units-sum b { color: var(--ink); font-weight: 600; }
+.units-sum .again { color: var(--beat); font-weight: 600; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1><span class="pulse" aria-hidden="true"></span>Heartbeat Lab</h1>
+    <a class="tui" id="tui" target="_blank" rel="noopener" hidden>Open in Temporal UI ↗</a>
+    <p>An activity processes a batch of work units and heartbeats after each one. Run it, then crash the worker or hang the activity, and watch which timeout notices first.</p>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <section class="panel stage" aria-label="Live run">
+        <div class="transport">
+          <button id="run" class="primary">Run</button>
+          <button id="reset">Reset</button>
+          <button id="crash" class="danger" disabled>Crash worker</button>
+          <button id="hang" class="danger" disabled>Hang activity</button>
+          <button id="cancel" class="danger" disabled hidden>Cancel workflow</button>
+          <span class="spacer"></span>
+          <span class="clock" id="clock">t = 0.0s</span>
+        </div>
+        <svg id="viz" viewBox="0 0 760 236" role="img" aria-label="Heartbeats travelling from the activity through the worker SDK to the Temporal Service"></svg>
+        <div class="caption" id="caption">Press Run to schedule the activity.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Timeouts, as the server tracks them</h2>
+        <div class="timers" id="timers"></div>
+      </section>
+
+      <section class="panel" id="unitsPanel" hidden>
+        <h2 id="unitsTitle">Work recorded in the database</h2>
+        <div class="units" id="unitsGrid"></div>
+        <div class="units-sum" id="unitsSum"></div>
+      </section>
+
+      <section class="panel">
+        <h2>What happened</h2>
+        <ul class="log" id="log"></ul>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="panel">
+        <h2>Stages</h2>
+        <div class="stagebar"><button id="prevStage" aria-label="Previous stage">‹ Prev</button><select id="stageSel" aria-label="Stage"></select><button id="nextStage" aria-label="Next stage">Next ›</button></div>
+        <p class="point" id="stagePoint"></p>
+        <div class="ctl-head"><span>Controls for this stage</span><label class="showall"><input type="checkbox" id="showAll"> Show all</label></div>
+        <div class="controls" id="controls"></div>
+        <div class="fixed-note" id="fixedNote"></div>
+        <div class="warnings" id="warnings"></div>
+        <div class="locked-note" id="locked" hidden>Options are locked while the activity runs. Reset to change them.</div>
+      </section>
+
+      <section class="panel">
+        <div class="code-head">
+          <h2>The code</h2>
+          <select id="lang" aria-label="SDK language">
+            <option value="python">Python</option>
+            <option value="java">Java</option>
+            <option value="kotlin">Kotlin</option>
+            <option value="go">Go</option>
+            <option value="ts">TypeScript</option>
+            <option value="dotnet">.NET</option>
+          </select>
+        </div>
+        <div class="code-note" id="codeNote">A simplified view of worker/activities.py and worker/workflows.py: the Python code running in the lab's workers.</div>
+        <div class="code" id="code"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(async () => {
+  // ---------- Parameters ----------
+  let CFG = null;
+  try { const r = await fetch("/api/defaults"); if (r.ok) CFG = await r.json(); } catch (e) { /* no backend */ }
+  if (!CFG) { document.body.insertAdjacentHTML("afterbegin", '<p style="padding:24px;font-family:sans-serif">This page needs the lab backend (it loads its defaults from /api/defaults). Open it through the app, not as a file.</p>'); return; }
+  const DEFAULTS = CFG.defaults;
+  const stageSet = (id) => ({ ...DEFAULTS, ...((CFG.stages || {})[id] || {}) });
+  const stageCue = (st) => st.cue.replace(/\{(\w+)\}/g, (_, k) => (k === "window" ? String(Math.round(Math.min(st.set.hbtOn ? 0.8 * st.set.hbt : 30, 60))) : st.set[k] != null ? String(st.set[k]) : "{" + k + "}"));
+
+  // Normal CDF, for the warning about variable unit times
+  function phi(z) { const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z / 2); return z >= 0 ? (1 + y) / 2 : (1 - y) / 2; }
+  const P = { ...DEFAULTS };
+
+  const CONTROLS = [
+    { group: "Activity options (set in the workflow)" },
+    { key: "s2c", label: "Start-to-close", min: 5, max: 180, step: 5, unit: "s", hint: "per attempt" },
+    { key: "hbt", toggle: "hbtOn", label: "Heartbeat timeout", min: 2, max: 60, step: 1, unit: "s" },
+    { key: "sch2c", toggle: "sch2cOn", label: "Schedule-to-close", min: 10, max: 600, step: 10, unit: "s", hint: "all attempts" },
+    { key: "s2s", toggle: "s2sOn", label: "Schedule-to-start", min: 1, max: 60, step: 1, unit: "s", hint: "per attempt" },
+    { group: "The work (set in the activity)" },
+    { key: "units", label: "Work units", min: 1, max: 20, step: 1, unit: "" },
+    { key: "unitTime", label: "Time per unit", min: 1, max: 30, step: 1, unit: "s", hint: "average" },
+    { key: "unitSd", label: "Variation", min: 0, max: 15, step: 0.5, unit: "s", hint: "std dev" },
+    { key: "resume", bool: true, label: "Resume from last heartbeat", hint: "reads heartbeat details" },
+    { key: "hbOn", bool: true, label: "Activity calls heartbeat()", hint: "after each unit" },
+    { group: "Cancellation" },
+    { key: "cancelType", choice: [["TRY_CANCEL", "TRY_CANCEL: workflow moves on at once"], ["WAIT_CANCELLATION_COMPLETED", "WAIT_CANCELLATION_COMPLETED: wait for the activity"], ["ABANDON", "ABANDON: never tell the activity"]], cancel: true, label: "Workflow on cancel", hint: "cancellation type" },
+    { key: "cleanup", label: "Cleanup after cancel", min: 0, max: 30, step: 1, unit: "s", hint: "rolling back recorded units", cancel: true },
+  ];
+
+  // Each stage makes one point. `show` lists the controls that are visible, `buttons` the
+  // action buttons, and `units` whether the database panel appears. Hidden controls keep the
+  // values in `set`. "Show all controls" turns the whole bench back on for free play.
+  const STAGES = [
+    { id: "no-heartbeat", group: "Detecting failure", name: "No heartbeat", point: "With no heartbeats, the server can't tell a working activity from a dead one until start-to-close runs out.", set: stageSet("no-heartbeat"), show: ["s2c"], buttons: ["crash"], units: true,
+      cue: "The activity never heartbeats and there is no heartbeat timeout. Run it, crash the worker partway through, and watch how long the server takes to notice: the full {s2c}s start-to-close." },
+    { id: "heartbeat", group: "Detecting failure", name: "Add a heartbeat", point: "Heartbeat after each unit and set a heartbeat timeout: the server notices a dead worker in seconds, not minutes.", set: stageSet("heartbeat"), show: ["hbOn", "hbt"], buttons: ["crash"], units: true,
+      cue: "Now the activity calls heartbeat() after every unit, and the heartbeat timeout is {hbt}s. Run it and crash the worker: the server notices in about {hbt}s instead of {s2c}s. Try a different timeout first." },
+    { id: "hang", group: "Detecting failure", name: "Hang", point: "A stuck call looks healthy from outside. No progress means no heartbeats, so the heartbeat timeout catches it.", set: stageSet("hang"), show: ["hbt", "s2c"], buttons: ["hang"], units: true,
+      cue: "Run it, then press Hang activity. The worker stays up, but the call never returns and the heartbeats stop." },
+    { id: "slow-unit", group: "Detecting failure", name: "Unit outlasts the timeout", point: "If one unit takes longer than the heartbeat timeout, the attempt dies before it can heartbeat. Schedule-to-close is what finally stops the retries.", set: stageSet("slow-unit"), show: ["hbt", "unitTime", "sch2c"], buttons: [],
+      cue: "Each unit takes {unitTime}s but the heartbeat timeout is {hbt}s. Every attempt dies before its first heartbeat, and retries continue until schedule-to-close ({sch2c}s) ends it." },
+    { id: "variable", group: "Detecting failure", name: "Unpredictable unit times", point: "Variable work times mean the occasional slow unit trips a timeout that looked safe on average.", set: stageSet("variable"), show: ["hbt", "unitTime", "unitSd"], buttons: [],
+      cue: "Units average {unitTime}s but vary by ±{unitSd}s. Most are fine; the occasional slow one outlasts the {hbt}s heartbeat timeout." },
+    { id: "resume", group: "Progress and resume", name: "Resume after a crash", point: "Heartbeat details are a checkpoint. The retry can read them and skip finished work.", set: stageSet("resume"), show: ["resume", "units"], buttons: ["crash"], units: true,
+      cue: "Heartbeats now carry progress. Crash the worker partway through, start a new one, and the retry picks up after the last unit the server heard about (the checkpoint shown on the server). The Temporal UI shows the same details under the workflow's pending activity while it runs. Turn Resume off to compare." },
+    { id: "throttle", group: "Progress and resume", name: "Throttled heartbeats", point: "The SDK sends at most one heartbeat per window and keeps only the newest, so a crash loses more progress than you'd expect.", set: stageSet("throttle"), show: ["hbt", "units", "unitTime", "resume"], buttons: ["crash"], units: true,
+      cue: "The activity calls heartbeat() every second, but with a {hbt}s heartbeat timeout the SDK sends at most one every {window}s and keeps only the newest. Crash the worker partway through: the retry resumes from a stale checkpoint and redoes work." },
+    { id: "cancel", group: "Cancellation", name: "Cancel mid-run", point: "Cancelling is a request. The activity has to stop, and put things back, itself.", set: stageSet("cancel"), show: ["cleanup"], buttons: ["cancel"], units: true,
+      cue: "Run it, let a few units record, then press Cancel workflow. The workflow ends at once. The activity hears at its next heartbeat, finishes the unit it is on, then rolls back what it recorded." },
+    { id: "cancel-heartbeat", group: "Cancellation", name: "Cancel needs a heartbeat", point: "An activity only hears about a cancel in a heartbeat response, so throttling delays it and no heartbeats means no cancel.", set: stageSet("cancel-heartbeat"), show: ["hbOn", "hbt", "unitTime"], buttons: ["cancel"], units: true,
+      cue: "heartbeat() is called every second, but the SDK sends one at most every {window}s. Cancel mid-run and watch the activity keep working until a heartbeat brings the cancel back. Then Reset, turn off \"Activity calls heartbeat()\", and try again." },
+    { id: "cancel-types", group: "Cancellation", name: "Cancellation types", point: "The cancellation type decides whether the workflow moves on, waits for cleanup, or never tells the activity.", set: stageSet("cancel-types"), show: ["cancelType", "cleanup"], buttons: ["cancel"], units: true,
+      cue: "Pick a type, run, and cancel mid-run. TRY_CANCEL ends the workflow at once, WAIT_CANCELLATION_COMPLETED waits for the rollback, and ABANDON never tells the activity: watch the database keep filling." },
+    { id: "no-worker", group: "Queueing", name: "No worker picks it up", point: "If no worker takes the task in time, schedule-to-start fires, and it is never retried.", set: stageSet("no-worker"), show: ["s2s"], buttons: ["crash"],
+      cue: "Press Crash worker to stop the activity worker, then Run. Schedule-to-start fires after {s2s}s, and it is never retried." },
+  ];
+  let STAGE = 0, ALL = false;
+  const stage = () => STAGES[STAGE];
+  const showing = (key) => ALL || stage().show.includes(key);
+  const btnVisible = (name) => ALL || stage().buttons.includes(name);
+
+  // ---------- Run state (the live lanes and timers read this) ----------
+  let S;
+
+  function freshState() {
+    return { t: 0, phase: "idle", attempt: 1, queuedAt: 0, readyAt: 0, attemptStart: 0, lastHbRecv: 0, lastHbShown: 0,
+      unitIndex: 0, unitProgress: 0, attemptAlive: true, deathCause: null, workerAlive: true, workerBackAt: null,
+      nextRetryAt: null, outcome: null, firedTimer: null, lastS2S: 0, lastS2C: 0, dots: [], ripples: [], zombieNoted: false, details: 0, sentAt: -Infinity, heldDone: null };
+  }
+
+  // ---------- DOM ----------
+  const $ = (id) => document.getElementById(id);
+  const svg = $("viz"), logEl = $("log"), captionEl = $("caption"), codeEl = $("code"), timersEl = $("timers");
+  const langSel = $("lang");
+
+  // Per-instance vocabulary (the lab backend serves it from instance.json).
+  let SK = { unitSingular: "unit", unitPlural: "units" };
+  function T(s) {
+    if (SK.unitSingular === "unit" && SK.unitPlural === "units") return s;
+    const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+    const art = /^[aeiou]/i.test(SK.unitSingular) ? "an" : "a";
+    return s
+      .replace(/\ba unit\b/g, `${art} ${SK.unitSingular}`).replace(/\bA unit\b/g, `${cap(art)} ${SK.unitSingular}`)
+      .replace(/\bUnits\b/g, cap(SK.unitPlural)).replace(/\bunits\b/g, SK.unitPlural)
+      .replace(/\bUnit\b/g, cap(SK.unitSingular)).replace(/\bunit\b/g, SK.unitSingular);
+  }
+  function applySkin(sk) {
+    SK = sk;
+    document.title = sk.title;
+    document.querySelector("h1").lastChild.textContent = sk.title;
+    const intro = document.querySelector("header > p");
+    intro.textContent = sk.intro || T(intro.textContent);
+    document.querySelectorAll(".ctl .row > label > span").forEach((span) => {
+      if (span.firstChild && span.firstChild.nodeType === 3) span.firstChild.textContent = T(span.firstChild.textContent);
+    });
+    $("unitsTitle").textContent = sk.unitsPanelTitle;
+    renderStageBar();
+  }
+
+  function setCaption(text, tone) { text = T(text); captionEl.textContent = text; captionEl.className = "caption" + (tone ? " " + tone : ""); }
+  function log(text, cls) {
+    const li = document.createElement("li");
+    if (cls) li.className = cls;
+    const at = live.run ? nowEpoch() - live.run.startedAt : S.t;
+    li.innerHTML = `<time>${at.toFixed(1)}s</time><span></span>`;
+    li.querySelector("span").textContent = T(text);
+    logEl.prepend(li);
+    while (logEl.children.length > 80) logEl.lastChild.remove();
+  }
+
+  // ---------- Controls ----------
+  function buildControls() {
+    const box = $("controls");
+    box.innerHTML = "";
+    CONTROLS.forEach((c) => {
+      if (c.group) { const g = document.createElement("div"); g.className = "group-label"; g.textContent = c.group; box.appendChild(g); return; }
+      const d = document.createElement("div");
+      d.className = "ctl"; d.dataset.key = c.key;
+      if (c.choice) {
+        d.classList.add("ctl-bool");
+        d.innerHTML = `<div class="row"><label for="s-${c.key}"><span>${c.label}${c.hint ? ` <small>${c.hint}</small>` : ""}</span></label></div><select id="s-${c.key}">${c.choice.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>`;
+        box.appendChild(d);
+        d.querySelector("select").addEventListener("change", (ev) => { P[c.key] = ev.target.value; onParamChange([c.key]); });
+        return;
+      }
+      if (c.bool) {
+        d.classList.add("ctl-bool");
+        d.innerHTML = `<div class="row"><label for="b-${c.key}"><input type="checkbox" id="b-${c.key}"><span>${c.label}${c.hint ? ` <small>${c.hint}</small>` : ""}</span></label></div>`;
+        box.appendChild(d);
+        const cb = d.querySelector("input");
+        cb.addEventListener("change", () => { P[c.key] = cb.checked; onParamChange([c.key]); });
+        return;
+      }
+      const tog = c.toggle ? `<input type="checkbox" id="t-${c.key}" aria-label="Enable ${c.label}">` : "";
+      d.innerHTML = `<div class="row"><label for="r-${c.key}">${tog}<span>${c.label}${c.hint ? ` <small>${c.hint}</small>` : ""}</span></label><output id="o-${c.key}"></output></div>
+        <input type="range" id="r-${c.key}" min="${c.min}" max="${c.max}" step="${c.step}">`;
+      box.appendChild(d);
+      const r = d.querySelector("input[type=range]");
+      r.addEventListener("input", () => { P[c.key] = +r.value; onParamChange([c.key]); });
+      if (c.toggle) {
+        const t = d.querySelector("input[type=checkbox]");
+        t.addEventListener("change", () => { P[c.toggle] = t.checked; onParamChange([c.key]); });
+      }
+    });
+  }
+
+  // A control is hidden unless the stage shows it (or "Show all controls" is on).
+  function ctlHidden(c) { return !showing(c.key); }
+
+  function syncControls() {
+    const labels = [...document.querySelectorAll("#controls .group-label")];
+    let gi = -1, anyVisible = false;
+    const endGroup = () => { if (gi >= 0 && labels[gi]) labels[gi].hidden = !anyVisible; };
+    CONTROLS.forEach((c) => {
+      if (c.group) { endGroup(); gi++; anyVisible = false; return; }
+      const hide = ctlHidden(c);
+      if (!hide) anyVisible = true;
+      if (c.choice) { const sel = $("s-" + c.key); sel.value = P[c.key]; sel.disabled = locked(); sel.closest(".ctl").hidden = hide; return; }
+      if (c.bool) { const cb = $("b-" + c.key); cb.checked = !!P[c.key]; cb.disabled = locked(); cb.closest(".ctl").hidden = hide; return; }
+      const r = $("r-" + c.key), o = $("o-" + c.key), d = r.closest(".ctl");
+      d.hidden = hide;
+      r.value = P[c.key];
+      const on = c.toggle ? P[c.toggle] : true;
+      if (c.toggle) $("t-" + c.key).checked = on;
+      o.textContent = on ? `${P[c.key]}${c.unit}` : "not set";
+      d.classList.toggle("disabled", !on);
+      r.disabled = !on || locked();
+      if (c.toggle) $("t-" + c.key).disabled = locked();
+    });
+    endGroup();
+    $("stageSel").disabled = locked();
+    $("prevStage").disabled = locked() || !stageNeighbor(-1);
+    $("nextStage").disabled = locked() || !stageNeighbor(1);
+    $("fixedNote").textContent = fixedNote();
+    $("locked").hidden = !locked();
+  }
+
+  // The values of controls the stage hides, so a hidden setting never looks like magic.
+  function fixedNote() {
+    if (ALL) return "";
+    const parts = [];
+    CONTROLS.forEach((c) => {
+      if (c.group || !ctlHidden(c)) return;
+      if (c.cancel && !btnVisible("cancel")) return;
+      if (c.choice) { if (P[c.key] !== DEFAULTS[c.key]) parts.push(`${c.label}: ${P[c.key]}`); return; }
+      if (c.bool) { if (P[c.key] !== DEFAULTS[c.key]) parts.push(`${c.label} ${P[c.key] ? "on" : "off"}`); return; }
+      if (c.toggle && !P[c.toggle]) return;
+      if (c.key === "unitSd" && !P.unitSd) return;
+      parts.push(`${c.label} ${P[c.key]}${c.unit}`);
+    });
+    return parts.length ? "Fixed for this stage: " + parts.join(" · ") : "";
+  }
+
+  // ---------- Stages ----------
+  function stageNeighbor(dir) {
+    return STAGES[STAGE + dir] || null;
+  }
+
+  function renderStageBar() {
+    const st = stage(), list = STAGES;
+    $("stagePoint").textContent = T(st.point);
+    const sel = $("stageSel");
+    sel.innerHTML = "";
+    let og = null, lastGroup = null;
+    list.forEach((x, n) => {
+      if (x.group !== lastGroup) { og = document.createElement("optgroup"); og.label = x.group; sel.appendChild(og); lastGroup = x.group; }
+      const o = document.createElement("option");
+      o.value = x.id; o.textContent = `${n + 1}. ${T(x.name)}`;
+      og.appendChild(o);
+    });
+    sel.value = st.id;
+  }
+
+  function selectStage(id) {
+    const i = STAGES.findIndex((x) => x.id === id);
+    if (i < 0) return;
+    STAGE = i;
+    const st = stage();
+    const changed = Object.keys(st.set).filter((k) => P[k] !== st.set[k]).map((k) => k.replace(/On$/, ""));
+    Object.assign(P, st.set);
+    reset();
+    renderStageBar();
+    onParamChange(changed);
+    setCaption(stageCue(st));
+    syncUrl();
+    // A worker crashed in an earlier stage comes back, unless this stage is about having none.
+    if (live.available && !S.workerAlive && st.id !== "no-worker" && live.workerStatus && live.workerStatus !== "unavailable") liveToggleWorker();
+  }
+
+  function syncUrl() {
+    try { history.replaceState(null, "", `?stage=${stage().id}${ALL ? "&all=1" : ""}`); } catch (e) { /* sandboxed preview */ }
+  }
+
+  const locked = () => S && S.phase !== "idle" && S.phase !== "done";
+
+  function warnings() {
+    const w = [], total = P.units * P.unitTime;
+    const add = (text, keys) => w.push([text, keys]);
+    if (P.hbtOn && P.unitTime >= P.hbt) add(`Each unit takes ${P.unitTime}s on average, but the heartbeat timeout is ${P.hbt}s. Most attempts will time out before they can heartbeat.`, ["unitTime", "hbt"]);
+    else if (P.hbtOn && P.unitSd > 0) {
+      const pUnit = 1 - phi((P.hbt - P.unitTime) / P.unitSd);
+      const pAttempt = 1 - Math.pow(1 - pUnit, P.units);
+      if (pUnit >= 0.001) add(`With ±${P.unitSd}s of variation, about ${fmtPct(pUnit)} of units take longer than the ${P.hbt}s heartbeat timeout, so roughly ${fmtPct(pAttempt)} of attempts will hit one and time out.`, ["unitSd", "hbt"]);
+    }
+    if (total > P.s2c) add(`The whole batch takes about ${total}s, longer than start-to-close (${P.s2c}s). Most attempts will time out.`, ["units", "unitTime", "s2c"]);
+    if (P.hbtOn && P.hbt >= P.s2c) add(`The heartbeat timeout (${P.hbt}s) is no shorter than start-to-close (${P.s2c}s), so it can never fire first.`, ["hbt", "s2c"]);
+    if (!P.hbtOn) add(`No heartbeat timeout. If the worker dies, the server only finds out when start-to-close expires (${P.s2c}s).`, ["hbt"]);
+    if (P.sch2cOn && P.sch2c < total) add(`Schedule-to-close (${P.sch2c}s) is shorter than the work itself (${total}s). This can never succeed.`, ["sch2c", "units", "unitTime"]);
+    if (!P.sch2cOn) add("No schedule-to-close and the default retry policy: attempts can continue indefinitely.", ["sch2c"]);
+    if (!P.hbOn && P.hbtOn) add(`The activity never calls heartbeat(), but a heartbeat timeout (${P.hbt}s) is set. Every attempt will time out.`, ["hbOn", "hbt"]);
+    else if (!P.hbOn) add("The activity never calls heartbeat(). A cancel request can't reach it, and neither can anything else the server would say through a heartbeat.", ["hbOn"]);
+    if (P.cancelType === "ABANDON") add("ABANDON: the workflow stops waiting and the activity is never told. It runs to the end.", ["cancelType"]);
+    // Only warn about what the stage shows; "Show all controls" brings the rest back.
+    const shown = w.filter(([, keys]) => ALL || keys.some((k) => showing(k)));
+    $("warnings").innerHTML = shown.map(() => `<div></div>`).join("");
+    [...$("warnings").children].forEach((d, i) => (d.textContent = shown[i][0]));
+  }
+
+  const fmtPct = (x) => x < 0.01 ? "<1%" : x > 0.99 ? ">99%" : Math.round(x * 100) + "%";
+  const flashKeys = new Set();
+  function onParamChange(keys) {
+    keys.forEach((k) => flashKeys.add(k));
+    syncControls(); warnings(); renderCode(); renderTimers();
+  }
+
+  // ---------- Code templates ----------
+  const cleanupCm = (p) => (p.cleanup ? `undo recorded units, ~${p.cleanup}s` : "no cleanup: recorded units stay");
+  const each = (p) => `~${p.unitTime}s${p.unitSd ? ` ± ${p.unitSd}s` : ""} each`;
+  const LANG = {
+    java: { cm: "//", kw: /\b(public|void|new|for|while|return|final|var|class|import|int|try|catch|throw)\b/g,
+      d: (n) => `Duration.ofSeconds(${n})`,
+      opts: (p, d) => [
+        ["ActivityOptions options = ActivityOptions.newBuilder()"],
+        p.s2sOn && [`    .setScheduleToStartTimeout(${d(p.s2s)})`, null, "s2s"],
+        [`    .setStartToCloseTimeout(${d(p.s2c)})`, null, "s2c"],
+        p.sch2cOn && [`    .setScheduleToCloseTimeout(${d(p.sch2c)})`, null, "sch2c"],
+        p.hbtOn && [`    .setHeartbeatTimeout(${d(p.hbt)})`, null, "hbt"],
+        [`    .setCancellationType(ActivityCancellationType.${p.cancelType})`, "what the workflow does on cancel", "cancelType"],
+        ["    .build();", "default RetryOptions: unlimited attempts"],
+      ],
+      act: (p) => [
+        ["@Override"],
+        ["public void processBatch(Batch batch) {"],
+        ["    ActivityExecutionContext ctx = Activity.getExecutionContext();"],
+        p.resume && ["    int start = ctx.getHeartbeatDetails(Integer.class).orElse(0);", "units done by an earlier attempt", "resume", "resume"],
+        ["    try {"],
+        [`        for (int i = ${p.resume ? "start" : "0"}; i < batch.size(); i++) {`, `${p.units} units`, "units resume"],
+        ["            process(batch.get(i));", each(p), "unitTime unitSd", "work"],
+        p.hbOn && ["            ctx.heartbeat(i + 1);", "units done so far; throws if cancelled", "hbOn hb", "hb"],
+        ["        }"],
+        ["    } catch (ActivityCompletionException e) {", "a cancel arrives with a heartbeat response", "hbOn hb"],
+        ["        rollBack(batch);", cleanupCm(p), "cleanup"],
+        ["        throw e;"],
+        ["    }"],
+        ["}"],
+      ] },
+    kotlin: { cm: "//", kw: /\b(val|var|fun|for|in|until|override|return|class|object|try|catch|throw)\b/g,
+      d: (n) => `Duration.ofSeconds(${n})`,
+      opts: (p, d) => [
+        ["val options = ActivityOptions {"],
+        p.s2sOn && [`    setScheduleToStartTimeout(${d(p.s2s)})`, null, "s2s"],
+        [`    setStartToCloseTimeout(${d(p.s2c)})`, null, "s2c"],
+        p.sch2cOn && [`    setScheduleToCloseTimeout(${d(p.sch2c)})`, null, "sch2c"],
+        p.hbtOn && [`    setHeartbeatTimeout(${d(p.hbt)})`, null, "hbt"],
+        [`    setCancellationType(ActivityCancellationType.${p.cancelType})`, "what the workflow does on cancel", "cancelType"],
+        ["}", "default RetryOptions: unlimited attempts"],
+      ],
+      act: (p) => [
+        ["override fun processBatch(batch: Batch) {"],
+        ["    val ctx = Activity.getExecutionContext()"],
+        p.resume && ["    val start = ctx.getHeartbeatDetails(Int::class.javaObjectType).orElse(0)", "units done earlier", "resume", "resume"],
+        ["    try {"],
+        [`        for (i in ${p.resume ? "start" : "0"} until batch.size) {`, `${p.units} units`, "units resume"],
+        ["            process(batch[i])", each(p), "unitTime unitSd", "work"],
+        p.hbOn && ["            ctx.heartbeat(i + 1)", "units done so far; throws if cancelled", "hbOn hb", "hb"],
+        ["        }"],
+        ["    } catch (e: ActivityCompletionException) {", "a cancel arrives with a heartbeat response", "hbOn hb"],
+        ["        rollBack(batch)", cleanupCm(p), "cleanup"],
+        ["        throw e"],
+        ["    }"],
+        ["}"],
+      ] },
+    python: { cm: "#", kw: /\b(await|async|def|for|in|if|else|return|None|import|from|try|except|raise)\b/g,
+      d: (n) => `timedelta(seconds=${n})`,
+      opts: (p, d) => [
+        ["await workflow.execute_activity("],
+        ["    process_batch, batch,"],
+        p.s2sOn && [`    schedule_to_start_timeout=${d(p.s2s)},`, null, "s2s"],
+        [`    start_to_close_timeout=${d(p.s2c)},`, null, "s2c"],
+        p.sch2cOn && [`    schedule_to_close_timeout=${d(p.sch2c)},`, null, "sch2c"],
+        p.hbtOn && [`    heartbeat_timeout=${d(p.hbt)},`, null, "hbt"],
+        [`    cancellation_type=ActivityCancellationType.${p.cancelType},`, "what the workflow does on cancel", "cancelType"],
+        [")", "default RetryPolicy: unlimited attempts"],
+      ],
+      act: (p) => {
+        const I = "    ";
+        return [
+          ["@activity.defn"],
+          ["async def process_batch(batch: Batch) -> None:"],
+          p.resume && ["    details = activity.info().heartbeat_details", "from the last attempt", "resume", "resume"],
+          p.resume && ["    start = details[0] if details else 0", null, "resume", "resume"],
+          ["    try:"],
+          [`${I}    for i in range(${p.resume ? "start, " : ""}len(batch.units)):`, `${p.units} units`, "units resume"],
+          [`${I}        await process(batch.units[i])`, each(p), "unitTime unitSd", "work"],
+          p.hbOn && [`${I}        activity.heartbeat(i + 1)`, "units done so far", "hbOn hb", "hb"],
+          ["    except asyncio.CancelledError:", "a cancel arrives with a heartbeat response", "hbOn hb"],
+          ["        await roll_back(batch, i)", p.cleanup ? `undo recorded units, ~${p.cleanup}s` : "no cleanup: recorded units stay", "cleanup"],
+          ["        raise"],
+        ];
+      } },
+    go: { cm: "//", kw: /\b(func|for|if|range|return|nil|var|error|select|case|default)\b/g,
+      d: (n) => `${n} * time.Second`,
+      opts: (p, d) => [
+        ["ao := workflow.ActivityOptions{"],
+        p.s2sOn && [`    ScheduleToStartTimeout: ${d(p.s2s)},`, null, "s2s"],
+        [`    StartToCloseTimeout:    ${d(p.s2c)},`, null, "s2c"],
+        p.sch2cOn && [`    ScheduleToCloseTimeout: ${d(p.sch2c)},`, null, "sch2c"],
+        p.hbtOn && [`    HeartbeatTimeout:       ${d(p.hbt)},`, null, "hbt"],
+        [`    WaitForCancellation:    ${p.cancelType === "WAIT_CANCELLATION_COMPLETED"},`,
+          p.cancelType === "ABANDON" ? "Go has one switch; the cancel is still sent" : "false = try cancel, true = wait for cleanup", "cancelType"],
+        ["}", "default RetryPolicy: unlimited attempts"],
+        ["ctx = workflow.WithActivityOptions(ctx, ao)"],
+      ],
+      act: (p) => [
+        ["func ProcessBatch(ctx context.Context, batch Batch) error {"],
+        p.resume && ["    start := 0", null, "resume", "resume"],
+        p.resume && ["    if activity.HasHeartbeatDetails(ctx) {", "from the last attempt", "resume", "resume"],
+        p.resume && ["        if err := activity.GetHeartbeatDetails(ctx, &start); err != nil {", null, "resume", "resume"],
+        p.resume && ["            return err", null, "resume", "resume"],
+        p.resume && ["        }", null, "resume", "resume"],
+        p.resume && ["    }", null, "resume", "resume"],
+        [`    for i := ${p.resume ? "start" : "0"}; i < len(batch.Units); i++ {`, `${p.units} units`, "units resume"],
+        ["        process(batch.Units[i])", each(p), "unitTime unitSd", "work"],
+        p.hbOn && ["        activity.RecordHeartbeat(ctx, i+1)", "units done so far", "hbOn hb", "hb"],
+        ["        select {", "a cancel arrives with a heartbeat response", "hbOn hb"],
+        ["        case <-ctx.Done():"],
+        ["            rollBack(context.Background(), batch, i)", cleanupCm(p), "cleanup"],
+        ["            return ctx.Err()"],
+        ["        default:"],
+        ["        }"],
+        ["    }"],
+        ["    return nil"],
+        ["}"],
+      ] },
+    ts: { cm: "//", kw: /\b(const|let|await|async|for|of|export|function|return|void|number|try|catch|throw|if|instanceof)\b/g,
+      d: (n) => `'${n}s'`,
+      opts: (p, d) => [
+        ["const { processBatch } = proxyActivities<typeof activities>({"],
+        p.s2sOn && [`  scheduleToStartTimeout: ${d(p.s2s)},`, null, "s2s"],
+        [`  startToCloseTimeout: ${d(p.s2c)},`, null, "s2c"],
+        p.sch2cOn && [`  scheduleToCloseTimeout: ${d(p.sch2c)},`, null, "sch2c"],
+        p.hbtOn && [`  heartbeatTimeout: ${d(p.hbt)},`, null, "hbt"],
+        [`  cancellationType: ActivityCancellationType.${p.cancelType},`, "what the workflow does on cancel", "cancelType"],
+        ["});", "default retry policy: unlimited attempts"],
+      ],
+      act: (p) => [
+        ["export async function processBatch(batch: Batch): Promise<void> {"],
+        p.resume && ["  const start: number = activityInfo().heartbeatDetails ?? 0;", "from the last attempt", "resume", "resume"],
+        ["  try {"],
+        [`    for (let i = ${p.resume ? "start" : "0"}; i < batch.units.length; i++) {`, `${p.units} units`, "units resume"],
+        ["      await Promise.race([process(batch.units[i]), Context.current().cancelled]);", each(p), "unitTime unitSd", "work"],
+        p.hbOn && ["      heartbeat(i + 1);", "units done so far", "hbOn hb", "hb"],
+        ["    }"],
+        ["  } catch (err) {", "a cancel arrives with a heartbeat response", "hbOn hb"],
+        ["    if (err instanceof CancelledFailure) await rollBack(batch);", cleanupCm(p), "cleanup"],
+        ["    throw err;"],
+        ["  }"],
+        ["}"],
+      ] },
+    dotnet: { cm: "//", kw: /\b(await|async|public|new|for|var|in|return|Task|int|try|catch|throw)\b/g,
+      d: (n) => `TimeSpan.FromSeconds(${n})`,
+      opts: (p, d) => [
+        ["await Workflow.ExecuteActivityAsync("],
+        ["    (BatchActivities a) => a.ProcessBatchAsync(batch),"],
+        ["    new()"],
+        ["    {"],
+        p.s2sOn && [`        ScheduleToStartTimeout = ${d(p.s2s)},`, null, "s2s"],
+        [`        StartToCloseTimeout = ${d(p.s2c)},`, null, "s2c"],
+        p.sch2cOn && [`        ScheduleToCloseTimeout = ${d(p.sch2c)},`, null, "sch2c"],
+        p.hbtOn && [`        HeartbeatTimeout = ${d(p.hbt)},`, null, "hbt"],
+        [`        CancellationType = ActivityCancellationType.${{ TRY_CANCEL: "TryCancel", WAIT_CANCELLATION_COMPLETED: "WaitCancellationCompleted", ABANDON: "Abandon" }[p.cancelType]},`, "what the workflow does on cancel", "cancelType"],
+        ["    });", "default RetryPolicy: unlimited attempts"],
+      ],
+      act: (p) => [
+        ["[Activity]"],
+        ["public async Task ProcessBatchAsync(Batch batch)"],
+        ["{"],
+        p.resume && ["    var info = ActivityExecutionContext.Current.Info;", null, "resume", "resume"],
+        p.resume && ["    var start = info.HeartbeatDetails.Count > 0", "from the last attempt", "resume", "resume"],
+        p.resume && ["        ? await info.HeartbeatDetailAtAsync<int>(0) : 0;", null, "resume", "resume"],
+        ["    try"],
+        ["    {"],
+        [`        for (var i = ${p.resume ? "start" : "0"}; i < batch.Units.Count; i++)`, `${p.units} units`, "units resume"],
+        ["        {"],
+        ["            await ProcessAsync(batch.Units[i], ActivityExecutionContext.Current.CancellationToken);", each(p), "unitTime unitSd", "work"],
+        p.hbOn && ["            ActivityExecutionContext.Current.Heartbeat(i + 1);", "units done so far", "hbOn hb", "hb"],
+        ["        }"],
+        ["    }"],
+        ["    catch (OperationCanceledException)", "a cancel arrives with a heartbeat response", "hbOn hb"],
+        ["    {"],
+        ["        await RollBackAsync(batch, CancellationToken.None);", cleanupCm(p), "cleanup"],
+        ["        throw;"],
+        ["    }"],
+        ["}"],
+      ] },
+  };
+
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  function highlight(code, lang) {
+    const L = LANG[lang];
+    const parts = [];
+    const re = /('[^']*'|"[^"]*")|(\b\d+\b)|([A-Za-z_@][\w]*)|([^'"\w@]+|.)/g;
+    let m;
+    while ((m = re.exec(code))) {
+      if (m[1]) parts.push(`<span class="ts">${esc(m[1])}</span>`);
+      else if (m[2]) parts.push(`<span class="tn">${m[2]}</span>`);
+      else if (m[3]) { L.kw.lastIndex = 0; const isKw = m[3][0] === "@" || L.kw.test(m[3]); parts.push(isKw ? `<span class="tk">${esc(m[3])}</span>` : esc(m[3])); }
+      else parts.push(esc(m[4]));
+    }
+    return parts.join("");
+  }
+
+  function renderBlock(label, lines, lang) {
+    const L = LANG[lang];
+    const rows = lines.filter(Boolean);
+    const col = Math.max(...rows.filter((r) => r[1]).map((r) => r[0].length), 0) + 2;
+    const html = rows.map(([c, m, key, exec]) => {
+      const pad = m ? " ".repeat(Math.max(1, col - c.length)) : "";
+      const cmt = m ? `${pad}<span class="tc">${esc(L.cm + " " + m)}</span>` : "";
+      return `<div class="ln" data-key="${key || ""}" data-exec="${exec || ""}">${highlight(c, lang)}${cmt}</div>`;
+    }).join("");
+    return `<div class="blk"><div class="blk-label">${label}</div>${html}</div>`;
+  }
+
+  function renderCode() {
+    const lang = langSel.value, L = LANG[lang];
+    const names = { python: "Python", java: "Java", kotlin: "Kotlin", go: "Go", ts: "TypeScript", dotnet: ".NET" };
+    $("codeNote").textContent = lang === "python"
+      ? "A simplified view of worker/activities.py and worker/workflows.py: the Python code running in the lab's workers."
+      : `The same logic as ${names[lang]} code, for comparison. The lab itself runs the Python worker; this is what the equivalent ${names[lang]} SDK calls look like.`;
+    codeEl.innerHTML = renderBlock("Workflow: how the activity is called", L.opts(P, L.d), lang) + renderBlock("Activity: the work itself", L.act(P), lang);
+    flashKeys.forEach((k) => codeEl.querySelectorAll(`.ln[data-key~="${k}"]`).forEach((el) => el.classList.add("flash")));
+    flashKeys.clear();
+    updateExecHighlight();
+  }
+
+  function updateExecHighlight() {
+    const work = codeEl.querySelector('.ln[data-exec="work"]');
+    if (!work) return;
+    const running = S.phase === "running";
+    work.classList.toggle("exec", running && S.attemptAlive);
+    work.classList.toggle("dead", running && !S.attemptAlive);
+  }
+  function pulseHeartbeatLine() {
+    const el = codeEl.querySelector('.ln[data-exec="hb"]');
+    if (!el) return;
+    el.classList.remove("beat"); void el.offsetWidth; el.classList.add("beat");
+  }
+
+  // ---------- Run lifecycle ----------
+  function reset() {
+    liveReset();
+    S = freshState(); logEl.innerHTML = "";
+    live.dots = []; live.held = null;
+    S.workerAlive = live.workerAlive;
+    $("run").textContent = "Run";
+    setCaption("Press Run to schedule the activity.");
+    syncControls(); renderCode(); renderTimers(); renderViz(); updateButtons();
+  }
+
+  function announceSlowUnit() {
+    const d = S.durations[S.unitIndex];
+    if (P.hbtOn && P.unitSd > 0 && d >= P.hbt) {
+      log(`Unit ${S.unitIndex + 1} will take ${d.toFixed(1)}s, longer than the heartbeat timeout`, "note");
+      setCaption(`Unit ${S.unitIndex + 1} is a slow one: ${d.toFixed(1)}s. No heartbeat can go out until it finishes, and the timeout is ${P.hbt}s.`, "bad");
+    }
+  }
+
+  function finish(outcome, msg, tone) {
+    S.phase = "done"; S.outcome = outcome;
+    log(msg, tone === "good" ? "good" : tone === "note" ? "note" : "bad");
+    setCaption(msg, tone === "note" ? "" : tone);
+    $("run").textContent = "Run";
+    syncControls(); updateButtons();
+  }
+
+  function updateCancelBtn() {
+    const b = $("cancel");
+    if (!live.cancelRequested || !live.run) { if (b.dataset.st) { b.dataset.st = ""; b.textContent = "Cancel workflow"; b.classList.remove("pulse"); } return; }
+    const done = S.phase === "done";
+    // The workflow can end at once, but the activity may not have heard yet (or still be cleaning up).
+    const settled = done && (live.cancelSettled || P.cancelType === "ABANDON" || performance.now() - (live.cancelDone != null ? live.cancelHeardAt : live.cancelReqAt) > 15000);
+    const st = settled ? "done" : "busy";
+    if (b.dataset.st === st) return;
+    b.dataset.st = st;
+    b.textContent = settled ? "Canceled" : "Cancelling…";
+    b.classList.toggle("pulse", !settled);
+  }
+
+  function updateButtons() {
+    updateCancelBtn();
+    const btn = $("crash");
+    btn.hidden = !btnVisible("crash") && S.workerAlive; // a stopped worker can always be started
+    $("hang").hidden = !btnVisible("hang");
+    $("cancel").hidden = !btnVisible("cancel");
+    if (!live.available) { ["run", "crash", "hang", "cancel"].forEach((id) => ($(id).disabled = true)); return; }
+    $("run").disabled = !!live.run && S.phase !== "done";
+    btn.disabled = live.busy || !live.workerStatus || live.workerStatus === "unavailable";
+    btn.textContent = S.workerAlive ? "Crash worker" : "Start worker";
+    btn.classList.toggle("danger", S.workerAlive);
+    btn.classList.toggle("primary", !S.workerAlive);
+    // Hang catches the next call, so it can do nothing while the last unit is in flight.
+    const lastInFlight = live.unit && live.unit.attempt === S.attempt && live.unit.index >= P.units - 1;
+    $("hang").disabled = !(S.phase === "running" && S.attemptAlive && S.workerAlive) || !!lastInFlight || live.hangArmed != null;
+    $("hang").title = lastInFlight ? "The last unit is already in flight; there is no later call to hang" : live.hangArmed != null ? "Hang is armed: it takes effect on the next call" : "";
+    $("cancel").disabled = !(live.run && S.phase !== "done" && !live.cancelRequested && (live.status === "RUNNING" || live.status === "STARTING" || live.status == null));
+  }
+
+  // ---------- Rendering: timers ----------
+  const TIMERS = [
+    { id: "sch2c", name: "Schedule-to-close", sub: "whole execution" },
+    { id: "s2s", name: "Schedule-to-start", sub: "this attempt, in queue" },
+    { id: "s2c", name: "Start-to-close", sub: "this attempt, running" },
+    { id: "hbt", name: "Heartbeat timeout", sub: "since last heartbeat" },
+  ];
+  function buildTimers() {
+    timersEl.innerHTML = TIMERS.map((x) => `<div class="timer" id="tm-${x.id}"><div class="name">${x.name}<small>${x.sub}</small></div><div class="track"><div class="fill"></div></div><div class="val"></div></div>`).join("");
+  }
+  function timerValue(id) {
+    const t = S.t;
+    switch (id) {
+      case "sch2c": return { on: P.sch2cOn, limit: P.sch2c, v: S.phase === "idle" ? 0 : t };
+      case "s2s": return { on: P.s2sOn, limit: P.s2s, v: S.phase === "queued" ? t - S.queuedAt : S.lastS2S };
+      case "s2c": return { on: true, limit: P.s2c, v: S.phase === "running" ? t - S.attemptStart : S.lastS2C };
+      case "hbt": return { on: P.hbtOn, limit: P.hbt, v: S.phase === "running" ? t - S.lastHbShown : 0 };
+    }
+  }
+  function renderTimers() {
+    TIMERS.forEach((x) => {
+      const el = $("tm-" + x.id), { on, limit, v } = timerValue(x.id);
+      const frac = on ? Math.min(1, Math.max(0, v) / limit) : 0;
+      el.querySelector(".fill").style.width = (frac * 100).toFixed(2) + "%";
+      el.style.display = on || ALL ? "" : "none"; // timeouts that are not set stay out of the way
+      el.classList.toggle("off", !on);
+      el.classList.toggle("fired", S.firedTimer === x.id);
+      el.classList.toggle("hot", on && frac >= 0.75 && S.firedTimer !== x.id);
+      el.querySelector(".val").textContent = on ? `${Math.max(0, v).toFixed(1)} / ${limit}s` : "not set";
+    });
+  }
+
+  // ---------- Rendering: SVG ----------
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+  const css = (v) => `var(--${v})`;
+
+  function renderViz() {
+    const now = performance.now();
+    updateCancelBtn();
+    svg.innerHTML = "";
+    const boxes = [ { x: 8, w: 236, title: "Activity", sub: "running on the worker" }, { x: 272, w: 200, title: "Worker SDK", sub: "inside the worker process" }, { x: 500, w: 252, title: "Temporal Service", sub: "tracks the timeouts" } ];
+    const workerDown = !S.workerAlive;
+    boxes.forEach((b, i) => {
+      const dead = i < 2 && workerDown;
+      svg.appendChild(el("rect", { x: b.x, y: 8, width: b.w, height: 220, rx: 12, fill: css("panel-2"), stroke: dead ? css("beat") : css("line"), "stroke-width": dead ? 2 : 1, "stroke-dasharray": dead ? "6 5" : "none" }));
+      svg.appendChild(el("text", { x: b.x + 14, y: 32, fill: css("ink"), "font-size": 15, "font-weight": 600, "font-family": "IBM Plex Sans, sans-serif" }, b.title));
+      svg.appendChild(el("text", { x: b.x + 14, y: 50, fill: css("muted"), "font-size": 12, "font-family": "IBM Plex Sans, sans-serif" }, b.sub));
+    });
+    // Worker process bracket
+    svg.appendChild(el("text", { x: 240, y: 224, fill: workerDown ? css("beat") : css("muted"), "font-size": 11, "text-anchor": "middle", "font-family": "IBM Plex Sans, sans-serif" }, workerDown ? "worker process down" : ""));
+
+    // Activity units
+    const n = P.units, gx = 22, gy = 66, cols = Math.min(n, 10), cw = Math.min(19, (208 - (cols - 1) * 3) / cols), ch = 22;
+    for (let i = 0; i < n; i++) {
+      const r = Math.floor(i / 10), c = i % 10, x = gx + c * (cw + 3), y = gy + r * (ch + 6);
+      let fill = css("panel"), prog = 0;
+      const running = S.phase === "running";
+      if (S.phase === "done" && S.outcome === "ok") fill = css("ok-soft");
+      else if (running && i < S.unitIndex) fill = css("accent-soft");
+      if (running && i === S.unitIndex) prog = Math.min(1, S.unitProgress / S.durations[i]);
+      if (running && S.durations && P.hbtOn && P.unitSd > 0 && i >= S.unitIndex && S.durations[i] >= P.hbt) fill = css("warn-soft");
+      svg.appendChild(el("rect", { x, y, width: cw, height: ch, rx: 4, fill, stroke: css("line") }));
+      if (prog > 0) svg.appendChild(el("rect", { x, y: y + ch * (1 - prog), width: cw, height: ch * prog, rx: 3, fill: S.attemptAlive ? css("accent") : css("beat"), opacity: S.attemptAlive ? 0.75 : 0.55 }));
+      if (S.phase === "done" && S.outcome === "ok") svg.appendChild(el("rect", { x, y, width: cw, height: ch, rx: 4, fill: css("ok"), opacity: 0.55 }));
+    }
+    const rowsUsed = Math.ceil(n / 10);
+    let status = "Idle", stColor = css("muted");
+    switch (S.phase) {
+      case "queued": status = S.workerAlive ? "Waiting in the task queue" : "Waiting for a worker"; break;
+      case "running": if (S.attemptAlive) { status = `Unit ${S.unitIndex + 1} of ${P.units}` + (P.unitSd > 0 && S.durations && S.durations[S.unitIndex] != null ? ` · ${S.durations[S.unitIndex].toFixed(1)}s` : ""); stColor = css("ink"); } else { status = S.deathCause === "hang" ? "Stuck: no progress" : "Crashed: attempt lost"; stColor = css("beat"); } break;
+      case "backoff": status = `Retry in ${Math.max(0, S.nextRetryAt - S.t).toFixed(1)}s`; stColor = css("warn"); break;
+      case "done": status = S.outcome === "ok" ? "Completed" : "Failed"; stColor = S.outcome === "ok" ? css("ok") : css("beat"); break;
+    }
+    const sy = gy + rowsUsed * (ch + 6) + 18;
+    svg.appendChild(el("text", { x: 22, y: sy, fill: stColor, "font-size": 14, "font-weight": 600, "font-family": "IBM Plex Sans, sans-serif" }, T(status)));
+    svg.appendChild(el("text", { x: 22, y: sy + 20, fill: css("muted"), "font-size": 12, "font-family": "IBM Plex Sans, sans-serif" }, S.phase === "idle" ? `${P.units} units × ${P.unitTime}s` + (P.unitSd > 0 ? ` ± ${P.unitSd}s` : "") : `Attempt ${S.attempt}`));
+
+    // SDK note
+    const passThrough = !P.hbOn || throttleSecs() <= P.unitTime;
+    const sdkLines = passThrough ? [P.hbOn ? "Sends every heartbeat" : "No heartbeats to send", P.hbOn ? "straight on to the server." : ""] : [`Sends at most one heartbeat`, `per ${+throttleSecs().toFixed(1)}s; the newest one wins.`];
+    svg.appendChild(el("text", { x: 286, y: 186, fill: css("muted"), "font-size": 12, "font-family": "IBM Plex Sans, sans-serif" }, sdkLines[0]));
+    svg.appendChild(el("text", { x: 286, y: 203, fill: css("muted"), "font-size": 12, "font-family": "IBM Plex Sans, sans-serif" }, sdkLines[1]));
+
+    // Wire
+    const wy = 128;
+    svg.appendChild(el("line", { x1: 244, y1: wy, x2: 500, y2: wy, stroke: css("line"), "stroke-width": 2, "stroke-dasharray": "2 6", "stroke-linecap": "round" }));
+
+    // Server ring
+    const cx = 626, cy = 128, R = 46;
+    svg.appendChild(el("circle", { cx, cy, r: R, fill: "none", stroke: css("line"), "stroke-width": 8 }));
+    if (P.hbtOn) {
+      let frac = 0;
+      if (S.phase === "running") frac = Math.min(1, Math.max(0, (S.t - S.lastHbShown) / P.hbt));
+      const remain = 1 - frac, C = 2 * Math.PI * R;
+      const ringColor = S.firedTimer === "hbt" ? css("beat") : frac >= 0.75 ? css("warn") : css("beat");
+      if (S.phase === "running") svg.appendChild(el("circle", { cx, cy, r: R, fill: "none", stroke: ringColor, "stroke-width": 8, "stroke-linecap": "round", "stroke-dasharray": `${(C * remain).toFixed(2)} ${C.toFixed(2)}`, transform: `rotate(-90 ${cx} ${cy})` }));
+      const left = S.phase === "running" ? Math.max(0, P.hbt - (S.t - S.lastHbShown)).toFixed(1) + "s" : "–";
+      svg.appendChild(el("text", { x: cx, y: cy + 2, fill: css("ink"), "font-size": 20, "font-weight": 600, "text-anchor": "middle", "font-family": "JetBrains Mono, monospace" }, left));
+      svg.appendChild(el("text", { x: cx, y: cy + 20, fill: css("muted"), "font-size": 11, "text-anchor": "middle", "font-family": "IBM Plex Sans, sans-serif" }, "until heartbeat timeout"));
+    } else {
+      svg.appendChild(el("text", { x: cx, y: cy - 2, fill: css("muted"), "font-size": 13, "text-anchor": "middle", "font-family": "IBM Plex Sans, sans-serif" }, "No heartbeat"));
+      svg.appendChild(el("text", { x: cx, y: cy + 15, fill: css("muted"), "font-size": 13, "text-anchor": "middle", "font-family": "IBM Plex Sans, sans-serif" }, "timeout set"));
+    }
+    let srv = "";
+    if (S.phase === "queued") srv = "1 task waiting in the queue";
+    else if (S.phase === "running") srv = `Attempt ${S.attempt} in progress`;
+    else if (S.phase === "backoff") srv = "Waiting to retry";
+    else if (S.phase === "done") srv = S.outcome === "ok" ? "Result recorded" : "Failure recorded";
+    if (S.phase !== "idle" && P.hbOn) svg.appendChild(el("text", { x: cx, y: 190, fill: css("ink"), "font-size": 12, "text-anchor": "middle", "font-family": "JetBrains Mono, monospace" }, `checkpoint on server: ${S.details}`));
+    svg.appendChild(el("text", { x: cx, y: 210, fill: css("muted"), "font-size": 12, "text-anchor": "middle", "font-family": "IBM Plex Sans, sans-serif" }, srv));
+
+    // Ripples
+    S.ripples = S.ripples.filter((r) => now - r < 600);
+    S.ripples.forEach((r) => { const k = (now - r) / 600; svg.appendChild(el("circle", { cx, cy, r: R + 4 + k * 18, fill: "none", stroke: css("beat"), "stroke-width": 2, opacity: (1 - k) * 0.7 })); });
+
+    // Dots (activity -> SDK lane -> server)
+    renderLiveDots(now, cx, R, wy);
+  }
+  function flashTimer(id) { const t = $("tm-" + id); if (!t) return; t.classList.remove("flash"); void t.offsetWidth; t.classList.add("flash"); }
+
+  // ---------- A real Temporal run, via the lab backend ----------
+  // The activity lane follows events the worker reports. The SDK lane shows heartbeats the
+  // worker has called but the server hasn't recorded yet. The server lane and the timeout
+  // bars come from DescribeWorkflowExecution, polled by the backend four times a second.
+  const live = { es: null, run: null, offset: 0, workerAlive: true, workerStatus: null, holdWorkerUntil: 0, busy: false,
+    serverAttempt: 0, serverHbSeen: 0, lastPhase: null, held: null, dots: [], dead: new Map(), unit: null, done: false,
+    backlog: [], available: false, warnedDocker: false, status: null, cancelAt: null, cancelRequested: false,
+    cancelCarried: false, cancelDone: null, cancelHeardAt: 0, cancelReqAt: 0, cancelSettled: false, lastHbDone: null, fx: [], unitBump: new Map(), unitPrev: new Map(), unitsHtml: "" };
+  const LEG_MS = 320;
+  const nowEpoch = () => Date.now() / 1000 + live.offset;
+  const rel = (epoch) => (epoch == null || !live.run ? null : epoch - live.run.startedAt);
+  const throttleSecs = () => Math.min(P.hbtOn ? 0.8 * P.hbt : 30, 60);
+
+  async function api(path, body) {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `${path} failed (${r.status})`);
+    return j;
+  }
+
+  async function detectLive() {
+    try {
+      const r = await fetch("/api/health", { cache: "no-store" });
+      const j = r.ok ? await r.json() : null;
+      if (j && j.live) {
+        live.available = true;
+        try { const sk = await fetch("/api/skin", { cache: "no-store" }); if (sk.ok) applySkin(await sk.json()); } catch (e) { /* keep defaults */ }
+        openStream();
+        updateButtons();
+        return;
+      }
+    } catch (e) { /* fall through */ }
+    setCaption("This page needs the lab backend, which runs a real workflow on Temporal. Start it with `docker compose up --build` in the heartbeat-lab folder, or `demo <instance> --with heartbeat` in temporal-demo-foundation, then open the page it serves.", "bad");
+    updateButtons();
+  }
+
+  function liveReset() {
+    if (live.run) api("/api/reset").catch(() => {});
+    Object.assign(live, { cancelCarried: false, cancelDone: null, cancelReqAt: 0, cancelSettled: false, lastHbDone: null, fx: [], unitBump: new Map(), unitPrev: new Map(), unitsHtml: "", hangArmed: null, units: null, run: null, serverAttempt: 0, serverHbSeen: 0, lastPhase: null, held: null, dots: [], unit: null, done: false, dead: new Map(), status: null, cancelAt: null, cancelRequested: false });
+    $("tui").hidden = true;
+    $("unitsPanel").hidden = true;
+  }
+
+  function openStream() {
+    live.es = new EventSource("/api/stream");
+    live.es.onmessage = (msg) => { try { onSnapshot(JSON.parse(msg.data)); } catch (e) { console.error(e); } };
+    live.es.onerror = () => { setCaption("Lost contact with the lab backend. Is docker compose still running?", "bad"); };
+  }
+
+  function renderUnits(units) {
+    const panel = $("unitsPanel");
+    if (!live.run || units == null || !(ALL || stage().units)) { panel.hidden = true; return; }
+    panel.hidden = false;
+    const recorded = units.filter((u) => u.n > 0).length;
+    if (live.units && live.units.run === live.run.id && recorded < live.units.recorded) {
+      const msg = `Recorded ${T("units")} fell from ${live.units.recorded} to ${recorded} (phase ${S.phase}, attempt ${S.attempt}, status ${live.status})`;
+      console.warn("[heartbeat-lab]", msg, { before: live.units.rows, after: units, run: live.run.id });
+      log(msg, "note");
+    }
+    live.units = { run: live.run.id, recorded, rows: units };
+    const byUnit = new Map(units.map((u) => [u.unit, u]));
+    const total = P.units;
+    let done = 0, again = 0, html = "";
+    const nowMs = performance.now();
+    for (let i = 0; i < total; i++) {
+      const u = byUnit.get(i), n = u ? u.n : 0;
+      if (n > (live.unitPrev.get(i) || 0) && n > 1) live.unitBump.set(i, nowMs + 700);
+      live.unitPrev.set(i, n);
+      const bump = (live.unitBump.get(i) || 0) > nowMs ? " bump" : "";
+      if (n > 0) done++;
+      if (n > 1) again++;
+      const cls = n > 1 ? "again" : n === 1 ? "once" : "";
+      const tip = n === 0 ? `${T("Unit")} ${i + 1}: not processed yet` : `${T("Unit")} ${i + 1}: processed ${n === 1 ? "once" : n + " times"} (last by attempt ${u.attempt})`;
+      html += `<div class="unit-cell ${cls}${bump}" title="${tip}">${i + 1}${n > 1 ? `<sup>×${n}</sup>` : ""}</div>`;
+    }
+    if (html !== live.unitsHtml) { $("unitsGrid").innerHTML = html; live.unitsHtml = html; } // unchanged markup is left alone so animations finish
+    $("unitsSum").innerHTML = `<b>${done}</b> of ${total} ${SK.unitPlural} recorded` +
+      (again ? ` · <span class="again">${again} processed more than once</span>. The database already had that work. Resume from the heartbeat details to skip it, and make the work idempotent for the repeats that remain.` : "");
+  }
+
+  function onSnapshot(snap) {
+    live.offset = snap.now - Date.now() / 1000;
+    live.workerStatus = snap.worker;
+    if (performance.now() > live.holdWorkerUntil) live.workerAlive = snap.worker === "running";
+    S.workerAlive = live.workerAlive;
+    if (snap.worker === "unavailable" && !live.warnedDocker) {
+      live.warnedDocker = true;
+      setCaption("The backend can't reach Docker, so Crash worker won't work. Check that /var/run/docker.sock is mounted into the app container.", "bad");
+    }
+    for (const e of snap.events) handleEvent(e);
+    if (live.run && snap.run && snap.run.id === live.run.id) applyRun(snap.run);
+    renderUnits(snap.units);
+  }
+
+  async function liveRun() {
+    if (live.run && S.phase !== "done") return;
+    reset();
+    live.busy = true; updateButtons();
+    try {
+      const r = await api("/api/run", P);
+      live.run = { id: r.id, startedAt: r.startedAt };
+      S.phase = "queued"; S.queuedAt = 0; live.lastPhase = "queued";
+      $("tui").href = r.ui; $("tui").textContent = `Workflow ${r.id} ↗`; $("tui").title = "Open this workflow in the Temporal UI"; $("tui").hidden = false;
+      log(`Workflow ${r.id} started on the Temporal dev server`);
+      setCaption(S.workerAlive
+        ? "The workflow is scheduling the activity. Watch the worker pick it up."
+        : "The workflow started, but the activity worker is down. The task waits in the queue until you start a worker.");
+      const backlog = live.backlog.filter((e) => e.run === r.id);
+      live.backlog = [];
+      backlog.forEach(handleEvent);
+      syncControls();
+    } catch (err) {
+      setCaption(err.message, "bad");
+    }
+    live.busy = false; updateButtons();
+  }
+
+  async function liveToggleWorker() {
+    const action = S.workerAlive ? "crash" : "start";
+    live.busy = true; updateButtons();
+    try {
+      await api(`/api/worker/${action}`);
+      live.workerAlive = S.workerAlive = action === "start";
+      live.holdWorkerUntil = performance.now() + 1500;
+    } catch (err) {
+      setCaption(err.message, "bad");
+    }
+    live.busy = false; updateButtons();
+  }
+
+  function liveCancel() { api("/api/cancel").catch((err) => setCaption(err.message, "bad")); }
+
+  function liveHang() { api("/api/hang").catch((err) => setCaption(err.message, "bad")); }
+
+  function markDead(attempt, cause) {
+    live.dead.set(attempt, cause);
+    if (live.unit && live.unit.attempt === attempt && live.unit.frozenAt == null) live.unit.frozenAt = nowEpoch();
+  }
+
+  function handleEvent(e) {
+    if (e.run && (!live.run || e.run !== live.run.id)) { live.backlog = live.backlog.concat(e).slice(-200); return; }
+    switch (e.type) {
+      case "attempt_started": {
+        live.hangArmed = null;
+        live.unit = null; S.unitIndex = e.start; S.unitProgress = 0; S.durations = [];
+        if (e.attempt > 1 && P.resume && e.start > 0) live.fx.push({ t: "cp", born: performance.now(), n: e.start });
+        if (e.attempt > 1 && P.resume) {
+          log(`Attempt ${e.attempt} started. Heartbeat details say ${e.start} units are done, so it resumes at unit ${e.start + 1}`);
+          setCaption(e.start > 0 ? `Attempt ${e.attempt} read the heartbeat details the server kept (${e.start}) and skipped the units already done. It resumes at unit ${e.start + 1}.` : `Attempt ${e.attempt} found no heartbeat details, so it starts at unit 1.`, "good");
+        } else if (e.attempt > 1) {
+          log(`Attempt ${e.attempt} started on the worker, from unit 1 (no checkpoint)`);
+          setCaption(`Attempt ${e.attempt} starts over from the first unit. The server kept the last heartbeat details, but this code never reads them.`);
+        } else {
+          log(`Attempt ${e.attempt} started on the activity worker`);
+          setCaption("The worker started the activity. It calls heartbeat() after each unit. Watch the SDK hold some of them back.");
+        }
+        break;
+      }
+      case "unit_started":
+        live.unit = { attempt: e.attempt, index: e.index, duration: e.duration, t: e.t, frozenAt: null };
+        if (live.hangArmed === e.attempt) {
+          // This is the call the hang caught: it is stuck from here on.
+          live.hangArmed = null;
+          markDead(e.attempt, "hang");
+          log(`${T("Unit")} ${e.index + 1} is the call that hangs: no progress, so no more heartbeats`, "bad");
+          setCaption(`The worker is healthy, but this activity is stuck. No progress means no heartbeats, so ${P.hbtOn ? `the heartbeat timeout (${P.hbt}s)` : `start-to-close (${P.s2c}s)`} catches it.`, "bad");
+        }
+        S.durations = S.durations || [];
+        S.durations[e.index] = e.duration; S.unitIndex = e.index;
+        if (!live.dead.has(e.attempt)) announceSlowUnit();
+        break;
+      case "heartbeat":
+        live.lastHbDone = e.done;
+        live.dots.push({ born: performance.now(), leg: 1, done: e.done, acked: false, attempt: e.attempt });
+        pulseHeartbeatLine();
+        log(`Activity called heartbeat(${e.done})`, "hb");
+        break;
+      case "hang_requested":
+        live.hangArmed = e.attempt != null ? e.attempt : S.attempt;
+        log("Hang armed: the call already in flight finishes, and the next one never returns", "bad");
+        setCaption("Hang armed. The unit in flight still finishes (and may heartbeat); the next call to the downstream service never returns.", "bad");
+        break;
+      case "hang_released":
+        log(`Attempt ${e.by} started, so the stuck call from attempt ${e.attempt} was released. Temporal ignores whatever it returns.`, "note");
+        break;
+      case "cancel_requested": {
+        live.cancelAt = e.t; live.cancelRequested = true;
+        live.cancelCarried = false; live.cancelDone = null; live.cancelReqAt = performance.now(); live.cancelSettled = false;
+        log("Cancel requested. Temporal records it for the workflow. The activity has not been told.", "bad");
+        const how = !P.hbOn ? "This activity never calls heartbeat(), so the cancel can never reach it."
+          : `The activity only hears about it in the response to a heartbeat that reaches the server${P.hbtOn ? ` (the SDK sends at most one every ${Math.round(throttleSecs())}s)` : ""}.`;
+        const wf = P.cancelType === "TRY_CANCEL" ? "The workflow stops waiting and ends CANCELED right away."
+          : P.cancelType === "ABANDON" ? "ABANDON: the workflow ends CANCELED right away and the activity is never told."
+          : "The workflow waits for the activity to finish its cleanup.";
+        setCaption(`${wf} ${P.cancelType === "ABANDON" ? "" : how}`.trim(), "bad");
+        break;
+      }
+      case "cancel_received": {
+        const lag = live.cancelAt != null ? e.t - live.cancelAt : null;
+        // The worker reports this almost at once, while the heartbeat dot that carried it is still on its
+        // way. The pill leaves when that dot reaches the server; this only starts the safety timer.
+        live.cancelDone = 0;
+        live.cancelHeardAt = performance.now();
+        // The server only answers a heartbeat it received, so one must have gotten through: release the
+        // held one (or the one in flight) so it visibly reaches the server; the pill leaves from there.
+        if (P.cancelType !== "ABANDON") {
+          if (live.held) { live.dots.push({ born: performance.now(), leg: 2, done: live.held.done }); live.held = null; }
+          else {
+            const fl = live.dots.slice().reverse().find((d) => d.leg === 1 && !d.acked);
+            if (fl) fl.acked = true; else live.dots.push({ born: performance.now(), leg: 2, done: live.lastHbDone });
+          }
+        }
+        log(`The activity got the cancel${lag != null ? `, ${lag.toFixed(1)}s after it was requested` : ""}. It was on unit ${e.index + 1}.`, "note");
+        setCaption("The cancel arrived through a heartbeat response. The activity finishes the unit in flight, then cleans up. Cancel is a request: undoing the work is the activity's job.");
+        break;
+      }
+      case "cleanup_started":
+        log(`Cleanup: rolling back ${e.units} units, newest first`, "note");
+        break;
+      case "cleanup_done":
+        live.cancelSettled = true;
+        log(e.skipped ? "No cleanup configured: the units already recorded stay in the database" : "Cleanup finished. The activity reports itself cancelled.", e.skipped ? "bad" : "good");
+        break;
+      case "cleanup_failed":
+        live.cancelSettled = true;
+        log(`Rollback of unit ${e.unit + 1} failed: ${e.message}`, "bad");
+        break;
+      case "attempt_ended":
+        if (live.cancelRequested) live.cancelSettled = true;
+        log(`Attempt ${e.attempt} heard from the server that it was no longer wanted (it timed out or was replaced), so it stopped without touching the database`, "note");
+        break;
+      case "hung":
+        live.hangArmed = null;
+        markDead(e.attempt, "hang");
+        log(`Attempt ${e.attempt} is stuck and has stopped heartbeating`, "bad");
+        break;
+      case "worker_crashed":
+        if (S.phase === "running") markDead(S.attempt, "crash");
+        log("Activity worker container killed (docker kill)", "bad");
+        if (live.held) { log(`The SDK was still holding heartbeat(${live.held.done}). It died with the worker and never reached the server.`, "note"); live.held = null; }
+        live.dots = live.dots.filter((d) => d.leg === 2);
+        setCaption(S.phase === "running"
+          ? `The worker died mid-attempt and heartbeats stopped. The server can't see the crash; it will notice through ${P.hbtOn ? `the heartbeat timeout (${P.hbt}s)` : `start-to-close (${P.s2c}s), because no heartbeat timeout is set`}.`
+          : "The activity worker is down. Anything scheduled now waits in the task queue.", "bad");
+        break;
+      case "worker_started":
+        log("Activity worker container started");
+        setCaption(S.phase === "running"
+          ? "A worker is running again, but the attempt that died is gone. The server keeps waiting on it until a timeout fires."
+          : "The activity worker is starting. It will poll the task queue within a few seconds.");
+        break;
+      case "completed":
+        if (live.cancelRequested) live.cancelSettled = true;
+        log(`Attempt ${e.attempt} finished its last unit and returned`);
+        if (live.hangArmed === e.attempt) {
+          live.hangArmed = null;
+          log("The hang never took effect: the last call was already in flight, so there was no later call to hang", "note");
+        }
+        break;
+    }
+  }
+
+  function applyRun(run) {
+    const a = run.activity;
+    live.status = run.status;
+    if (run.status !== "RUNNING" && run.status !== "STARTING") {
+      if (!live.done && run.status !== "TERMINATED") { live.done = true; finishLive(run); }
+      return;
+    }
+    if (!a) return;
+    if (a.attempt > live.serverAttempt) {
+      if (live.serverAttempt > 0) attemptFailedLive(live.serverAttempt, a);
+      live.serverAttempt = a.attempt; S.attempt = a.attempt;
+    }
+    let phase = "queued";
+    if (a.state === "STARTED") phase = "running";
+    else if (a.nextAttempt && a.nextAttempt > nowEpoch()) phase = "backoff";
+    if (phase !== live.lastPhase) {
+      if (live.lastPhase === "queued") S.lastS2S = S.t - S.queuedAt;
+      if (phase === "queued") S.queuedAt = a.attempt === 1 && a.scheduled ? rel(a.scheduled) : S.t;
+      if (phase === "running") S.firedTimer = null;
+      live.lastPhase = phase;
+    }
+    S.phase = phase;
+    S.details = a.details != null ? a.details : 0;
+    if (phase === "backoff") S.nextRetryAt = rel(a.nextAttempt);
+    if (phase === "running" && a.lastStarted) {
+      S.attemptStart = rel(a.lastStarted);
+      S.lastHbShown = rel(a.lastHeartbeat && a.lastHeartbeat >= a.lastStarted ? a.lastHeartbeat : a.lastStarted);
+    }
+    if (a.lastHeartbeat && a.lastHeartbeat > live.serverHbSeen) {
+      live.serverHbSeen = a.lastHeartbeat;
+      serverAck();
+    }
+  }
+
+  function attemptFailedLive(prev, a) {
+    const type = a.lastFailure && a.lastFailure.type;
+    S.firedTimer = type === "HEARTBEAT" ? "hbt" : type === "START_TO_CLOSE" ? "s2c" : null;
+    S.lastS2C = S.t - S.attemptStart;
+    log(`Server: attempt ${prev} timed out (${type || (a.lastFailure && a.lastFailure.message) || "failed"})`, "bad");
+    if (live.dead.get(prev) === "hang") log("The stuck call is still running on the worker. Temporal will ignore anything it returns.", "note");
+    const why = type === "HEARTBEAT" ? `No heartbeat reached the server for ${P.hbt}s, so it gave up on attempt ${prev}.`
+      : type === "START_TO_CLOSE" ? `Attempt ${prev} ran past start-to-close (${P.s2c}s).`
+      : `Attempt ${prev} failed.`;
+    setCaption(`${why} The retry policy schedules attempt ${a.attempt}.`, "bad");
+    live.held = null; live.dots = []; live.unit = null;
+    live.fx.push({ t: "pop", born: performance.now() });
+  }
+
+  function finishLive(run) {
+    // After a cancel the workflow ends at once, but the heartbeat that carries the cancel is still on its
+    // way to the server, so let the dots and the cancel pill finish playing out.
+    if (!(run.status === "CANCELED" && live.cancelRequested)) { live.held = null; live.dots = []; live.fx = []; }
+    const r = run.result || {};
+    if (run.status === "CANCELED") {
+      const msg = P.cancelType === "WAIT_CANCELLATION_COMPLETED" ? "Workflow ended CANCELED, but only after the activity finished its cleanup."
+        : P.cancelType === "ABANDON" ? "Workflow ended CANCELED at once. The activity was never told, so watch the database: it keeps recording."
+        : "Workflow ended CANCELED at once, without waiting. Whatever the activity does next (cleanup, or finishing the batch) happens without the workflow.";
+      finish("cancelled", msg, "note");
+      return;
+    }
+    if (run.status === "COMPLETED" && r.ok) {
+      finish("ok", `Activity completed on attempt ${S.attempt}, ${S.t.toFixed(1)}s after the workflow started.`, "good");
+      return;
+    }
+    const type = r.timeoutType;
+    if (type) live.fx.push({ t: "pop", born: performance.now() });
+    S.firedTimer = { SCHEDULE_TO_START: "s2s", SCHEDULE_TO_CLOSE: "sch2c", HEARTBEAT: "hbt", START_TO_CLOSE: "s2c" }[type] || null;
+    const msg = type === "SCHEDULE_TO_START" ? `Activity failed: SCHEDULE_TO_START timeout. No worker picked it up within ${P.s2s}s, and this timeout is never retried.`
+      : type === "SCHEDULE_TO_CLOSE" ? `Activity failed: SCHEDULE_TO_CLOSE timeout after ${S.attempt} attempt${S.attempt > 1 ? "s" : ""}.`
+      : type ? `Activity failed: ${type} timeout on attempt ${S.attempt}.`
+      : `Workflow ${String(run.status).toLowerCase()}: ${r.message || "see the Temporal UI for details"}.`;
+    finish("fail", msg, "bad");
+  }
+
+  function serverAck() {
+    if (live.held) { live.dots.push({ born: performance.now(), leg: 2, done: live.held.done }); live.held = null; return; }
+    const inFlight = live.dots.slice().reverse().find((d) => d.leg === 1 && !d.acked);
+    if (inFlight) { inFlight.acked = true; return; }
+    live.dots.push({ born: performance.now(), leg: 2, done: S.details });
+  }
+
+  function liveTick() {
+    if (!live.run) { $("clock").textContent = "t = 0.0s"; return; }
+    if (S.phase !== "done") S.t = nowEpoch() - live.run.startedAt;
+    const u = live.unit;
+    if (u && u.attempt === S.attempt && S.phase === "running") {
+      const end = u.frozenAt != null ? u.frozenAt : nowEpoch();
+      S.unitIndex = u.index;
+      S.unitProgress = Math.min(u.duration, Math.max(0, end - u.t));
+    }
+    S.attemptAlive = !live.dead.has(S.attempt);
+    S.deathCause = live.dead.get(S.attempt) || null;
+    $("clock").textContent = `t = ${S.t.toFixed(1)}s`;
+  }
+
+  function renderLiveDots(now, cx, R, wy) {
+    const startX = 244, sdkX = 372, endX = cx - R;
+    // If the carrying heartbeat never shows up as a dot, send the cancel back anyway after a moment.
+    if (live.cancelDone != null && !live.cancelCarried && now - live.cancelHeardAt > 2500) { live.cancelCarried = true; live.fx.push({ t: "cancelFly", born: now }); }
+    const dot = (x, held) => {
+      svg.appendChild(el("circle", { cx: x, cy: wy, r: held ? 14 : 12, fill: css("beat"), opacity: held ? 0.12 : 0.18 }));
+      svg.appendChild(el("circle", { cx: x, cy: wy, r: 7, fill: held ? css("panel") : css("beat"), stroke: css("beat"), "stroke-width": held ? 3 : 0 }));
+    };
+    live.dots = live.dots.filter((d) => {
+      const k = (now - d.born) / LEG_MS;
+      if (d.leg === 1) {
+        if (k < 1) { dot(startX + (sdkX - startX) * k); return true; }
+        if (d.acked) { d.leg = 2; d.born = now; dot(sdkX); return true; }
+        // A heartbeat from an attempt the server has already given up on is not "held": it was sent, and rejected.
+        if ((S.phase === "done" && !live.cancelRequested) || (d.attempt != null && (d.attempt !== S.attempt || live.dead.has(d.attempt)))) { d.leg = 3; d.born = now; dot(sdkX); return true; }
+        if (!S.attemptAlive) return false;
+        const hadHeld = !!live.held;
+        live.held = { done: d.done, replaced: hadHeld ? live.held.replaced + 1 : 0 };
+        if (hadHeld) live.fx.push({ t: "puff", born: now, x: sdkX }); // the older heartbeat is dropped for the newer one
+        if (!(throttleSecs() <= P.unitTime)) live.fx.push({ t: "hand", born: now, x: sdkX + 24 }); // "easy now": the SDK holds this one back
+        return false;
+      }
+      if (d.leg === 3) {
+        // Rejected: the heartbeat runs to the server, bounces off, and tumbles back.
+        const q = (now - d.born) / 1100, hit = 0.42;
+        if (q >= 1) return false;
+        let x, rot = 0;
+        if (q < hit) x = sdkX + (endX - sdkX) * (q / hit);
+        else {
+          if (!d.bounced) { d.bounced = true; S.ripples.push(now); }
+          const b = (q - hit) / (1 - hit);
+          x = endX - (endX - sdkX) * 0.55 * (1 - Math.pow(1 - b, 2));
+          rot = b * 540;
+        }
+        const fade = q < hit ? 1 : 1 - (q - hit) / (1 - hit) * 0.6;
+        svg.appendChild(el("circle", { cx: x, cy: wy, r: 11, fill: css("beat"), opacity: 0.2 * fade }));
+        svg.appendChild(el("circle", { cx: x, cy: wy, r: 9, fill: css("beat"), opacity: fade }));
+        svg.appendChild(el("text", { x, y: wy + 4.5, fill: css("panel"), "font-size": 13, "font-weight": 700, "text-anchor": "middle", transform: `rotate(${rot.toFixed(0)} ${x.toFixed(1)} ${wy})`, opacity: fade }, "✗"));
+        if (q >= hit) svg.appendChild(el("text", { x: endX - 6, y: wy - 24, fill: css("beat"), "font-size": 12, "font-weight": 700, "text-anchor": "end", "font-family": "IBM Plex Sans, sans-serif", opacity: Math.max(0, 1 - (q - hit) / (1 - hit) * 0.8) }, "No longer wanted!"));
+        return true;
+      }
+      if (k >= 1) {
+        S.ripples.push(now); flashTimer("hbt");
+        // This heartbeat reached the server while a cancel is pending: the response carries it back.
+        if (live.cancelRequested && !live.cancelCarried && d.born >= live.cancelReqAt && P.cancelType !== "ABANDON") { live.cancelCarried = true; live.fx.push({ t: "cancelFly", born: now }); }
+        return false;
+      }
+      dot(sdkX + (endX - sdkX) * k);
+      return true;
+    });
+    if (live.held && S.phase !== "done") {
+      dot(sdkX, true);
+      svg.appendChild(el("text", { x: sdkX, y: wy + 34, fill: css("ink"), "font-size": 12, "text-anchor": "middle", "font-family": "JetBrains Mono, monospace" }, `holding heartbeat(${live.held.done})`));
+      if (live.held.replaced > 0) svg.appendChild(el("text", { x: sdkX, y: wy + 50, fill: css("muted"), "font-size": 11, "text-anchor": "middle", "font-family": "IBM Plex Sans, sans-serif" }, `replaced ${live.held.replaced} older`));
+    }
+    // Small flourishes: the cancel riding back on a heartbeat response, a checkpoint coming home,
+    // a pop when the server gives up, and the SDK holding a heartbeat back.
+    const pill = (x, y, label, fill, o) => {
+      const w = 12 + label.length * 6.6;
+      svg.appendChild(el("rect", { x: x - w / 2, y: y - 10, width: w, height: 20, rx: 10, fill, opacity: o }));
+      svg.appendChild(el("text", { x, y: y + 4, fill: css("panel"), "font-size": 11, "font-weight": 700, "text-anchor": "middle", "font-family": "IBM Plex Sans, sans-serif", opacity: o }, label));
+    };
+    const ease = (k) => 1 - Math.pow(1 - k, 2);
+    const cy = wy, cxs = cx;
+    live.fx = live.fx.filter((f) => {
+      const age = now - f.born;
+      switch (f.t) {
+        case "cancelFly": {
+          // The heartbeat that reached the server turns into the cancel and goes all the way back to the worker.
+          if (age >= 2600) return false;
+          const k = Math.min(1, age / 1700), arrived = k >= 1;
+          pill(endX + (150 - endX) * ease(k), wy, arrived ? "Canceled" : "cancel", css("beat"), 1 - Math.max(0, age - 2200) / 400);
+          return true;
+        }
+        case "cp": {
+          const k = age / 1100; if (k >= 1) return false;
+          pill(endX + (startX + 30 - endX) * ease(k), wy + 22, String(f.n), css("accent"), 1 - Math.max(0, k - 0.8) * 5);
+          return true;
+        }
+        case "pop": {
+          const k = age / 700; if (k >= 1) return false;
+          svg.appendChild(el("circle", { cx: cxs, cy, r: R + k * 34, fill: "none", stroke: css("beat"), "stroke-width": 7 * (1 - k), opacity: 1 - k }));
+          svg.appendChild(el("circle", { cx: cxs, cy, r: R + k * 16, fill: "none", stroke: css("beat"), "stroke-width": 3 * (1 - k), opacity: 0.8 * (1 - k) }));
+          return true;
+        }
+        case "puff": {
+          const k = age / 500; if (k >= 1) return false;
+          svg.appendChild(el("circle", { cx: f.x, cy: wy, r: 8 + k * 16, fill: "none", stroke: css("muted"), "stroke-width": 2 * (1 - k), opacity: 1 - k, "stroke-dasharray": "3 4" }));
+          return true;
+        }
+        case "hand": {
+          const k = age / 900; if (k >= 1) return false;
+          const sc = k < 0.15 ? k / 0.15 : 1, rot = k < 0.65 ? Math.sin(age / 70) * 9 : 0;
+          svg.appendChild(el("text", { x: f.x, y: wy + 9, "font-size": 26 * sc, "text-anchor": "middle", transform: `rotate(${rot.toFixed(1)} ${f.x} ${wy})`, opacity: 1 - Math.max(0, (k - 0.7) / 0.3) }, "\u270B"));
+          return true;
+        }
+      }
+      return false;
+    });
+  }
+
+  // ---------- Loop ----------
+  function frame() {
+    liveTick(); renderTimers(); updateExecHighlight(); updateButtons();
+    renderViz();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Wiring ----------
+  $("run").addEventListener("click", liveRun);
+  $("reset").addEventListener("click", reset);
+  $("crash").addEventListener("click", liveToggleWorker);
+  $("hang").addEventListener("click", liveHang);
+  $("cancel").addEventListener("click", liveCancel);
+  $("prevStage").addEventListener("click", () => { const n = stageNeighbor(-1); if (n) selectStage(n.id); });
+  $("nextStage").addEventListener("click", () => { const n = stageNeighbor(1); if (n) selectStage(n.id); });
+  $("stageSel").addEventListener("change", (ev) => selectStage(ev.target.value));
+  $("showAll").addEventListener("change", (ev) => { ALL = ev.target.checked; syncUrl(); renderStageBar(); syncControls(); warnings(); updateButtons(); renderUnits(null); });
+  try { const saved = localStorage.getItem("hb-lab-lang"); if (saved && LANG[saved]) langSel.value = saved; } catch (e) {}
+  if (!LANG[langSel.value]) langSel.value = "python";
+  langSel.addEventListener("change", () => { try { localStorage.setItem("hb-lab-lang", langSel.value); } catch (e) {} renderCode(); });
+
+  S = freshState();
+  try {
+    const q = new URLSearchParams(location.search), i = STAGES.findIndex((x) => x.id === q.get("stage"));
+    if (i >= 0) STAGE = i;
+    ALL = q.get("all") === "1";
+    $("showAll").checked = ALL;
+  } catch (e) { /* no URL to read */ }
+  Object.assign(P, stage().set);
+  buildControls(); buildTimers(); renderStageBar();
+  reset(); warnings();
+  setCaption(stageCue(stage()));
+  detectLive();
+  requestAnimationFrame(frame);
+})();
+</script>
